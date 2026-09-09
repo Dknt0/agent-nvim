@@ -90,11 +90,11 @@ require("agent").setup({
 
 ## Sharing `<leader>a` between Claude Code and agent.nvim
 
-If you use both [claudecode.nvim](https://github.com/coder/claudecode.nvim) and agent.nvim, you can route a single set of `<leader>a` shortcuts to either backend, switched per-session:
+If you use both [claudecode.nvim](https://github.com/coder/claudecode.nvim) and agent.nvim, you can route a single set of `<leader>a` shortcuts to either backend. **Claude Code is the default backend**; press `<leader>at` to switch to agent.nvim (codex) for the current session:
 
 ```lua
 -- lua/configs/ai_backend.lua
-vim.g.ai_backend = "claude" -- or "codex"
+vim.g.ai_backend = "claude" -- default; set to "codex" to make agent.nvim the default
 
 local actions = {
   c = { claude = "ClaudeCode", codex = "Agent" },
