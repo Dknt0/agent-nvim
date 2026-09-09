@@ -12,7 +12,7 @@ local config = {
   command = "codex",
   window = {
     position = "vertical botright", -- split command
-    split_ratio = 0.4,
+    split_ratio = 0.3,
     enter_insert = true,
   },
   -- Extra command variants, e.g. { name = "AgentResume", args = "resume" }

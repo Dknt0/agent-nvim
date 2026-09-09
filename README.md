@@ -78,7 +78,7 @@ require("agent").setup({
   command = "codex",          -- CLI to run
   window = {
     position = "vertical botright", -- split command
-    split_ratio = 0.4,             -- width as a fraction of &columns
+    split_ratio = 0.3,             -- width as a fraction of &columns
     enter_insert = true,           -- start insert mode when focusing the terminal
   },
   -- Extra : commands; args are appended to the CLI
