@@ -90,40 +90,33 @@ require("agent").setup({
 
 ## Sharing `<leader>a` between Claude Code and agent.nvim
 
-If you use both [claudecode.nvim](https://github.com/coder/claudecode.nvim) and agent.nvim, you can route a single set of `<leader>a` shortcuts to either backend. **Claude Code is the default backend**; press `<leader>at` to switch to agent.nvim (codex) for the current session:
+If you use both [claudecode.nvim](https://github.com/coder/claudecode.nvim) and agent.nvim, the built-in `agent.backend` module routes a single set of `<leader>a` shortcuts to either backend. **Claude Code is the default backend**; press `<leader>at` to switch to agent.nvim (codex) for the current session:
 
 ```lua
--- lua/configs/ai_backend.lua
-vim.g.ai_backend = "claude" -- default; set to "codex" to make agent.nvim the default
+require("agent").setup({})
+require("agent.backend").setup({}) -- uses <leader>a; default backend: claude
 
-local actions = {
-  c = { claude = "ClaudeCode", codex = "Agent" },
-  P = { claude = "ClaudeCode --dangerously-skip-permissions", codex = "Agent --dangerously-bypass-approvals-and-sandbox" },
-  f = { claude = "ClaudeCodeFocus", codex = "AgentFocus" },
-  r = { claude = "ClaudeCode --resume", codex = "AgentResume" },
-  C = { claude = "ClaudeCode --continue", codex = "Agent resume --last" },
-  b = { claude = "ClaudeCodeAdd %", codex = "AgentAdd %" },
-  s = { claude = "ClaudeCodeSend", codex = "AgentSend" }, -- visual mode
-}
-
-for key, map in pairs(actions) do
-  vim.keymap.set("n", "<leader>a" .. key, function()
-    local cmd = map[vim.g.ai_backend]
-    if cmd and cmd ~= "" then
-      vim.cmd(cmd)
-    end
-  end, { desc = "AI " .. key })
-end
-vim.keymap.set("v", "<leader>as", function()
-  vim.cmd(actions.s[vim.g.ai_backend])
-end, { desc = "Send selection to AI" })
-
--- <leader>at switches backend for this session
-vim.keymap.set("n", "<leader>at", function()
-  vim.g.ai_backend = vim.g.ai_backend == "claude" and "codex" or "claude"
-  vim.notify("AI backend: " .. vim.g.ai_backend)
-end, { desc = "Toggle AI backend (claude/codex)" })
+-- options (all optional):
+-- require("agent.backend").setup({
+--   prefix = "<leader>a",       -- keymap prefix
+--   toggle_key = "t",           -- prefix + this toggles the backend
+--   default_backend = "claude", -- "claude" | "codex"
+-- })
 ```
+
+Mapped keys:
+
+| Key | Claude Code | agent.nvim (codex) |
+| --- | --- | --- |
+| `<leader>ac` | `ClaudeCode` | `Agent` |
+| `<leader>aP` | `ClaudeCode --dangerously-skip-permissions` | `Agent --dangerously-bypass-approvals-and-sandbox` |
+| `<leader>af` | `ClaudeCodeFocus` | `AgentFocus` |
+| `<leader>ar` | `ClaudeCode --resume` | `AgentResume` |
+| `<leader>aC` | `ClaudeCode --continue` | `Agent resume --last` |
+| `<leader>ab` | `ClaudeCodeAdd %` | `AgentAdd %` |
+| `<leader>as` (visual) | `ClaudeCodeSend` | `AgentSend` |
+| `<leader>aa` / `<leader>ad` / `<leader>am` | diff accept/deny, model select | notify (claude only) |
+| `<leader>at` | toggle backend for this session | |
 
 ## License
 
