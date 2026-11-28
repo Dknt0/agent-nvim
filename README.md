@@ -1,21 +1,21 @@
 # agent.nvim
 
-**agent.nvim** runs an AI coding agent CLI ([OpenAI Codex](https://github.com/openai/codex) by default) inside a Neovim terminal side window, with toggle/focus/send-selection workflows inspired by [claude-code.nvim](https://github.com/greggh/claude-code.nvim).
+**agent.nvim** runs AI coding agent CLIs ([OpenAI Codex](https://github.com/openai/codex) and [Antigravity CLI (`agy`)](https://antigravity.google)) inside Neovim terminal side windows, with toggle/focus/send-selection workflows inspired by [claudecode.nvim](https://github.com/coder/claudecode.nvim).
 
 ## Requirements
 
 - Neovim >= 0.8
-- `codex` CLI on your `PATH`
+- `codex` and/or `agy` CLI on your `PATH`
 
 ## Features
 
-- Toggle a vertical side terminal running the agent at your project's git root
+- Toggle a vertical side terminal running each agent (`codex`, `agy`) independently at your project's git root
   - `<leader>ac` hides the window without killing the session; the next toggle restores it with the same content
 - Window width is a fixed portion of the terminal and pinned with `winfixwidth`, so sidebars like nvim-tree don't shrink it; manual resize (`:vertical resize` or mouse drag) still works
 - Send the visual selection as an `@file#L6-L8` reference into the prompt — no Enter pressed, cursor stays in your buffer
 - Add the current buffer or any file as an `@file` mention
-- `AgentResume` picker to resume previous sessions
-- Auto `checktime` so buffers modified by the agent reload automatically
+- Session resume (`:AgentResume` for Codex, `:AgyResume` for `agy`) and model selection (`:AgyModel` for `agy`)
+- Auto `checktime` so buffers modified by any running agent reload automatically
 
 ## Install
 
@@ -23,19 +23,20 @@
 
 ```lua
 {
-  "dknt0/agent-nvim",
+  "Dknt0/agent-nvim",
   name = "agent.nvim",
   config = function()
     require("agent").setup({})
+    require("agent.backend").setup({})
   end,
 }
 ```
 
-With shortcuts (example uses `<leader>z`):
+With standalone shortcuts for Codex (example uses `<leader>z`):
 
 ```lua
 {
-  "dknt0/agent-nvim",
+  "Dknt0/agent-nvim",
   name = "agent.nvim",
   config = function()
     require("agent").setup({})
@@ -57,25 +58,27 @@ With shortcuts (example uses `<leader>z`):
 
 | Command | Description |
 | --- | --- |
-| `:Agent [args]` | Toggle the agent window (extra args are appended to the CLI, e.g. `--dangerously-bypass-approvals-and-sandbox`) |
-| `:AgentFocus` | Focus the agent window |
-| `:AgentSend` | Send visual selection to the agent prompt as `@file#Lstart-Lend ` (no Enter) |
-| `:AgentSendBuffer` | Send `@file ` for the whole buffer to the prompt (no Enter) |
-| `:AgentAdd [file]` | Add `@file ` to the prompt (no Enter) |
+| `:Agent [args]` / `:Agy [args]` | Toggle the codex / agy window (extra args are appended to the CLI) |
+| `:AgentFocus` / `:AgyFocus` | Focus the codex / agy window |
+| `:AgentSend` / `:AgySend` | Send visual selection to the prompt as `@file#Lstart-Lend ` (no Enter) |
+| `:AgentSendBuffer` / `:AgySendBuffer` | Send `@file ` for the whole buffer to the prompt (no Enter) |
+| `:AgentAdd [file]` / `:AgyAdd [file]` | Add `@file ` to the prompt (no Enter) |
 | `:AgentResume` | Open the `codex resume` session picker |
+| `:AgyResume [args]` | Open the `agy` `/resume` conversation picker (starts `agy` with bypass permissions if not running) |
+| `:AgyModel [args]` | Open the `agy` `/model` selector |
 
 Notes:
 
-- Reference sends (`AgentSend`, `AgentSendBuffer`, `AgentAdd`) paste the reference plus a trailing space into the agent prompt and leave it unsubmitted — type your question and press Enter yourself.
+- Reference sends (`*Send`, `*SendBuffer`, `*Add`) paste the reference plus a trailing space into the agent prompt and leave it unsubmitted — type your question and press Enter yourself.
 - The cursor always stays in your original buffer after a send.
-- `AgentSend` exits visual mode after grabbing the line range.
-- Inside the agent terminal, `<C-,>` toggles the window closed.
+- `*Send` exits visual mode after grabbing the line range.
+- Inside an agent terminal, `<C-,>` toggles the window closed.
 
 ## Options
 
 ```lua
 require("agent").setup({
-  command = "codex",          -- CLI to run
+  command = "codex",          -- CLI to run for the default codex agent
   window = {
     position = "vertical botright", -- split command
     split_ratio = 0.3,             -- width as a fraction of &columns
@@ -83,14 +86,18 @@ require("agent").setup({
   },
   -- Extra : commands; args are appended to the CLI
   command_variants = {
-    { name = "AgentResume", args = "resume" },
+    { name = "AgentResume", args = "resume", agent = "codex" },
+  },
+  agents = {
+    codex = { command = "codex", filetype = "codex", toggle_cmd = "Agent" },
+    agy = { command = "agy", filetype = "agy", toggle_cmd = "Agy" },
   },
 })
 ```
 
-## Sharing `<leader>a` between Claude Code and agent.nvim
+## Sharing `<leader>a` between Claude Code, Codex, and agy
 
-If you use both [claudecode.nvim](https://github.com/coder/claudecode.nvim) and agent.nvim, the built-in `agent.backend` module routes a single set of `<leader>a` shortcuts to either backend. **Claude Code is the default backend**; press `<leader>at` to switch to agent.nvim (codex) for the current session:
+If you use [claudecode.nvim](https://github.com/coder/claudecode.nvim) alongside Codex and Antigravity CLI (`agy`), the built-in `agent.backend` module routes a single set of `<leader>a` shortcuts to the active backend. **Claude Code is the default backend**; switch harnesses anytime with `<leader>atc` (Claude Code), `<leader>atg` (Codex / GPT), or `<leader>ata` (`agy`):
 
 ```lua
 require("agent").setup({})
@@ -99,24 +106,25 @@ require("agent.backend").setup({}) -- uses <leader>a; default backend: claude
 -- options (all optional):
 -- require("agent.backend").setup({
 --   prefix = "<leader>a",       -- keymap prefix
---   toggle_key = "t",           -- prefix + this toggles the backend
---   default_backend = "claude", -- "claude" | "codex"
+--   switch_prefix = "t",        -- prefix + this + c/g/a switches the backend
+--   default_backend = "claude", -- "claude" | "codex" | "agy"
 -- })
 ```
 
 Mapped keys:
 
-| Key | Claude Code | agent.nvim (codex) |
-| --- | --- | --- |
-| `<leader>ac` | `ClaudeCode` | `Agent` |
-| `<leader>aP` | `ClaudeCode --dangerously-skip-permissions` | `Agent --dangerously-bypass-approvals-and-sandbox` |
-| `<leader>af` | `ClaudeCodeFocus` | `AgentFocus` |
-| `<leader>ar` | `ClaudeCode --resume` | `AgentResume` |
-| `<leader>aC` | `ClaudeCode --continue` | `Agent resume --last` |
-| `<leader>ab` | `ClaudeCodeAdd %` | `AgentAdd %` |
-| `<leader>as` (visual) | `ClaudeCodeSend` | `AgentSend` |
-| `<leader>aa` / `<leader>ad` / `<leader>am` | diff accept/deny, model select | notify (claude only) |
-| `<leader>at` | toggle backend for this session | |
+| Key | Claude Code (`<leader>atc`) | Codex (`<leader>atg`) | Antigravity CLI (`<leader>ata`) |
+| --- | --- | --- | --- |
+| `<leader>ac` | `ClaudeCode --dangerously-skip-permissions` | `Agent --dangerously-bypass-approvals-and-sandbox` | `Agy --dangerously-skip-permissions` |
+| `<leader>aP` | `ClaudeCode --dangerously-skip-permissions` | `Agent --dangerously-bypass-approvals-and-sandbox` | `Agy --dangerously-skip-permissions` |
+| `<leader>af` | `ClaudeCodeFocus` | `AgentFocus` | `AgyFocus` |
+| `<leader>ar` | `ClaudeCode --resume` | `AgentResume` | `AgyResume` |
+| `<leader>aC` | `ClaudeCode --continue` | `Agent resume --last` | `Agy --dangerously-skip-permissions --continue` |
+| `<leader>ab` | `ClaudeCodeAdd %` | `AgentAdd %` | `AgyAdd %` |
+| `<leader>as` (visual) | `ClaudeCodeSend` | `AgentSend` | `AgySend` |
+| `<leader>aa` / `<leader>ad` | diff accept / deny | notify (claude only) | notify (claude only) |
+| `<leader>am` | `ClaudeCodeSelectModel` | notify | `AgyModel` |
+| `<leader>atc` / `<leader>atg` / `<leader>ata` | switch backend to `claude` (default) / `codex` / `agy` | | |
 
 ## License
 
